@@ -1,0 +1,90 @@
+name: Build ZWRT SK-D840N Firmware
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build skyworth_sk-d840n (Linux 7.3)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout ZWRT source (pinned to v1.0 build commit)
+        uses: actions/checkout@v4
+        with:
+          repository: z536511270-hub/ZWRT
+          ref: 737cc5ff44aeb0b49d4e50248e362da19ccbedc6
+          fetch-depth: 1
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends \
+            ack antlr3 asciidoc autoconf automake autopoint binutils bison build-essential \
+            bzip2 ccache clang cmake cpio curl device-tree-compiler ecj fastjar flex gawk \
+            gettext gcc-multilib g++-multilib git gnutls-dev gperf haveged help2man intltool \
+            lib32gcc-s1 libc6-dev-i386 libelf-dev libglib2.0-dev libgmp3-dev libltdl-dev \
+            libmpc-dev libmpfr-dev libncurses-dev libpython3-dev libreadline-dev libssl-dev \
+            libtool libyaml-dev libz-dev lld llvm lrzsz mkisofs msmtp nano ninja-build \
+            p7zip p7zip-full patch pkgconf python3 python3-pip python3-ply python3-docutils \
+            qemu-utils re2c rsync scons squashfs-tools subversion swig texinfo uglifyjs \
+            unzip vim wget xmlto xxd zlib1g-dev zstd
+
+      - name: Configure for SK-D840N
+        run: |
+          printf 'CONFIG_TARGET_zte=y\nCONFIG_TARGET_zte_zx279133=y\nCONFIG_TARGET_zte_zx279133_DEVICE_skyworth_sk-d840n=y\n' > .config
+          cat >> .config <<'EOF'
+CONFIG_PACKAGE_kmod-l2tp=y
+CONFIG_PACKAGE_kmod-l2tp-eth=y
+CONFIG_PACKAGE_kmod-l2tp-ip=y
+CONFIG_PACKAGE_kmod-pppol2tp=y
+CONFIG_PACKAGE_kmod-pptp=y
+CONFIG_PACKAGE_ppp-mod-pppol2tp=y
+CONFIG_PACKAGE_ppp-mod-pptp=y
+CONFIG_PACKAGE_xl2tpd=y
+CONFIG_PACKAGE_luci-proto-ppp=y
+EOF
+          cat .config
+
+      - name: Init feeds
+        run: |
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Defconfig
+        run: |
+          make defconfig
+          grep -E 'DEVICE_skyworth_sk-d840n|kmod-zte-npu-pon|zte-pon-tools|luci-app-zte-pon' .config | head -20
+          echo '--- L2TP/PPTP package selection ---'
+          grep -E 'CONFIG_PACKAGE_(kmod-l2tp|kmod-pppol2tp|kmod-pptp|ppp-mod-pppol2tp|ppp-mod-pptp|xl2tpd|luci-proto-ppp)' .config || true
+          for s in kmod-l2tp kmod-pppol2tp kmod-pptp; do
+            grep -q "CONFIG_PACKAGE_$s=y" .config || { echo "MISSING REQUIRED PACKAGE: $s"; exit 1; }
+          done
+
+      - name: Download sources
+        run: make download -j8
+
+      - name: Build firmware
+        run: make -j$(nproc) || make -j1 V=s
+
+      - name: List artifacts
+        run: ls -lh bin/targets/zte/zx279133/ 2>/dev/null || true
+
+      - name: Upload SK-D840N firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZWRT-SK-D840N-firmware
+          path: bin/targets/zte/zx279133/*
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Upload all target packages (kmods included)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZWRT-SK-D840N-packages
+          path: bin/targets/zte/zx279133/packages/
+          if-no-files-found: warn
+          retention-days: 90
