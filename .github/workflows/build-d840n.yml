@@ -37,16 +37,16 @@ jobs:
         run: |
           printf 'CONFIG_TARGET_zte=y\nCONFIG_TARGET_zte_zx279133=y\nCONFIG_TARGET_zte_zx279133_DEVICE_skyworth_sk-d840n=y\n' > .config
           cat >> .config <<'EOF'
-CONFIG_PACKAGE_kmod-l2tp=y
-CONFIG_PACKAGE_kmod-l2tp-eth=y
-CONFIG_PACKAGE_kmod-l2tp-ip=y
-CONFIG_PACKAGE_kmod-pppol2tp=y
-CONFIG_PACKAGE_kmod-pptp=y
-CONFIG_PACKAGE_ppp-mod-pppol2tp=y
-CONFIG_PACKAGE_ppp-mod-pptp=y
-CONFIG_PACKAGE_xl2tpd=y
-CONFIG_PACKAGE_luci-proto-ppp=y
-EOF
+          CONFIG_PACKAGE_kmod-l2tp=y
+          CONFIG_PACKAGE_kmod-l2tp-eth=y
+          CONFIG_PACKAGE_kmod-l2tp-ip=y
+          CONFIG_PACKAGE_kmod-pppol2tp=y
+          CONFIG_PACKAGE_kmod-pptp=y
+          CONFIG_PACKAGE_ppp-mod-pppol2tp=y
+          CONFIG_PACKAGE_ppp-mod-pptp=y
+          CONFIG_PACKAGE_xl2tpd=y
+          CONFIG_PACKAGE_luci-proto-ppp=y
+          EOF
           cat .config
 
       - name: Init feeds
